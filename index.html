@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Football Match Parser</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #0A2625 0%, #103F3E 100%);
+            color: #fff;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        header {
+            text-align: center;
+            padding: 20px 0;
+            margin-bottom: 30px;
+        }
+        
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            color: #9A7701;
+        }
+        
+        .subtitle {
+            font-size: 1.2rem;
+            color: #B5C3C3;
+            margin-bottom: 20px;
+        }
+        
+        .output-section {
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        h2 {
+            font-size: 1.8rem;
+            margin-bottom: 20px;
+            color: #9A7701;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #9A7701;
+        }
+        
+        .results {
+            background: rgba(10, 38, 37, 0.7);
+            border-radius: 5px;
+            padding: 15px;
+            max-height: 500px;
+            overflow-y: auto;
+        }
+        
+        .match {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 5px;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-left: 4px solid #9A7701;
+        }
+        
+        .match-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            align-items: center;
+        }
+        
+        .league {
+            font-weight: bold;
+            color: #B5C3C3;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .country-flag {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            object-fit: cover;
+        }
+        
+        .status {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+        }
+        
+        .status.live {
+            background: #f40c27;
+        }
+        
+        .status.finished {
+            background: #34c759;
+        }
+        
+        .status.upcoming {
+            background: #9A7701;
+        }
+        
+        .teams {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            align-items: center;
+        }
+        
+        .team {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex: 1;
+        }
+        
+        .team.home {
+            justify-content: flex-start;
+        }
+        
+        .team.away {
+            justify-content: flex-end;
+            flex-direction: row-reverse;
+            text-align: right;
+        }
+        
+        .team-flag {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            object-fit: cover;
+        }
+        
+        .score {
+            font-weight: bold;
+            font-size: 1.2rem;
+            color: #9A7701;
+            margin: 0 15px;
+            min-width: 50px;
+            text-align: center;
+        }
+        
+        .prediction {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .tip {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+        
+        .tip.win {
+            background: #34c759;
+            color: white;
+        }
+        
+        .tip.loss {
+            background: #f40c27;
+            color: white;
+        }
+        
+        .tip.ongoing {
+            background: #9A7701;
+            color: white;
+        }
+        
+        .odds {
+            color: #B5C3C3;
+            font-weight: bold;
+        }
+        
+        .json-output {
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 12px;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 15px;
+            border-radius: 5px;
+            max-height: 300px;
+            overflow-y: auto;
+            margin-top: 20px;
+        }
+        
+        .no-results {
+            text-align: center;
+            color: #B5C3C3;
+            font-style: italic;
+        }
+        
+        .loading {
+            text-align: center;
+            color: #B5C3C3;
+            font-style: italic;
+            padding: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="output-section">
+            <h2>PARSED RESULTS & JSON</h2>
+            <div class="results" id="results">
+                <p class="loading">Parsing matches...</p>
+            </div>
+            <div class="json-output" id="jsonOutput">{}</div>
+        </div>
+    </div>
+
+    <script>
+        // Variable that will contain the HTML to parse
+        var htmlContentVariable = '';
+        
+        // Function to set HTML content from Android
+        function setHtmlContent(html) {
+            htmlContentVariable = html;
+            // Automatically parse the HTML when it's set
+            parseAndDisplayResults();
+        }
+        
+        // Function to parse HTML and display results
+        function parseAndDisplayResults() {
+            if (!htmlContentVariable) {
+                document.getElementById('results').innerHTML = '<p class="no-results">No HTML content provided</p>';
+                return;
+            }
+            
+            const results = parseMatches(htmlContentVariable);
+            displayResults(results);
+        }
+        
+        
+        function validate(scoreTeam1, scoreTeam2, prediction, status) {
+    // Passo 1: lowercase da prediction e status
+    prediction = prediction.toLowerCase().trim();
+    status = status.toLowerCase().trim();
+
+    // Passo 2: verifica se scores existem e status é "finished"
+    if (scoreTeam1 !== "-" && scoreTeam2 !== "-" && status === "finished") {
+        const team1 = parseInt(scoreTeam1.trim(), 10);
+        const team2 = parseInt(scoreTeam2.trim(), 10);
+        const totalGoals = team1 + team2;
+
+        switch (prediction) {
+            // Over/Under
+            case "over 1.5":
+                return totalGoals > 1.5 ? "win" : "pending";
+            case "under 1.5":
+                return totalGoals < 1.5 ? "win" : "pending";
+            case "over 2.5":
+                return totalGoals > 2.5 ? "win" : "pending";
+            case "under 2.5":
+                return totalGoals < 2.5 ? "win" : "pending";
+            case "over 3.5":
+                return totalGoals > 3.5 ? "win" : "pending";
+            case "under 3.5":
+                return totalGoals < 3.5 ? "win" : "pending";
+
+            // 1X2 e dupla chance
+            case "1x":
+                return team1 >= team2 ? "win" : "pending";
+            case "x1":
+                return team2 <= team1 ? "win" : "pending";
+            case "12":
+                return team1 !== team2 ? "win" : "pending";
+            case "x2":
+            case "2x":
+                return team2 >= team1 ? "win" : "pending";
+
+            // Resultado exato
+            case "home":
+            case "1":
+            case "home(1)":
+                return team1 > team2 ? "win" : "pending";
+            case "away":
+            case "2":
+            case "away(2)":
+                return team2 > team1 ? "win" : "pending";
+
+            // Both teams to score
+            case "gg":
+            case "gg/btts":
+                return team1 > 0 && team2 > 0 ? "win" : "pending";
+
+            default:
+                return "pending"; // prediction não reconhecida
+        }
+    } else {
+        // Se status não é finished ou scores são "-", retorna pending
+        return "pending";
+    }
+}
+
+
+
+        // Extract YESTERDAY predictions from Tipsfame
+function parseMatches(html) {
+    if (!html) return [];
+
+    try {
+        const jsonArray = [];
+
+        // Localizar conteúdo do tab Yesterday
+        const sectionMatch = html.match(
+            /<div class="tab-content hidden" id="yesterday-content">([\s\S]*?)<\/div>\s*<\/div>/i
+        );
+
+        if (!sectionMatch) return [];
+
+        const sectionContent = sectionMatch[1];
+
+        // Extrair linhas da tabela
+        const rowRegex = /<tr[^>]*class="border-b border-gray-200 hover:bg-gray-50"[^>]*>([\s\S]*?)<\/tr>/gi;
+        let rowMatch;
+        while ((rowMatch = rowRegex.exec(sectionContent)) !== null) {
+            const rowHtml = rowMatch[1].trim();
+            const matchData = parseTipsfameRow(rowHtml, true);
+            if (matchData) jsonArray.push(matchData);
+        }
+
+        return jsonArray;
+    } catch (e) {
+        console.error(e);
+        return [];
+    }
+}
+
+// Parse uma linha da tabela do Tipsfame
+function parseTipsfameRow(rowHtml, isYesterday) {
+    try {
+        const obj = {};
+        const cells = [];
+
+        const cellRegex = /<td[^>]*>([\s\S]*?)<\/td>/gi;
+        let cellMatch;
+        while ((cellMatch = cellRegex.exec(rowHtml)) !== null) {
+            let cellContent = cellMatch[1].replace(/<[^>]*>/g, ' ').trim();
+            cellContent = cellContent.replace(/\s+/g, ' ').trim();
+            cells.push(cellContent);
+        }
+
+        if (cells.length >= 4) {
+            const time = cells[0];
+            const league = cells[1];
+            const fixture = cells[2];
+            const tip = cells[3];
+            const result = cells.length > 4 ? cells[4] : "";
+
+            const teams = fixture.split(/\s+VS\s+/i);
+            const team1 = teams.length > 0 ? teams[0].trim() : "";
+            const team2 = teams.length > 1 ? teams[1].trim() : "";
+
+            // Data de ontem
+            const yesterday = new Date();
+            yesterday.setDate(yesterday.getDate() - 1);
+            const dateStr = yesterday.toLocaleDateString('en-GB'); // dd/mm/yyyy
+
+            Object.assign(obj, {
+                time,
+                league,
+                team1,
+                team2,
+                tip,
+               // result: isYesterday ? result : "pending",
+                result: validate(extractScore(result)[0], extractScore(result)[1], tip, "finished"),
+                outcome: determineOutcome(tip, result, isYesterday),
+                status: isYesterday ? "finished" : "pending",
+                date: dateStr,
+                leagueflag: "https://primatips.com/images/tournament/default.png",
+                odd: "-",
+                scoreteam1: extractScore(result)[0],
+                scoreteam2: extractScore(result)[1]
+            });
+
+            return obj;
+        }
+
+        return null;
+    } catch (e) {
+        console.error(e);
+        return null;
+    }
+}
+
+// Determina resultado baseado em tip e placar
+function determineOutcome(tip, result, isYesterday) {
+    if (!isYesterday || !result.match(/\d+:\d+/)) return "pending";
+    const [score1, score2] = extractScore(result);
+    const total = parseInt(score1) + parseInt(score2);
+
+    if (tip.toLowerCase().includes("over 1.5") && total > 1) return "WIN";
+    if (tip.toLowerCase().includes("under 1.5") && total < 2) return "WIN";
+    return "pending";
+}
+
+// Extrai placar "X:Y" em array [X,Y]
+function extractScore(result) {
+    if (!result.match(/\d+:\d+/)) return ["", ""];
+    const parts = result.split(":").map(s => s.trim());
+    return parts.length === 2 ? parts : ["", ""];
+}
+
+// Test function
+function extractYESTERDAY_ONLY(html) {
+    if (!html) return [];
+    try {
+        let result = extractYESTERDAY_TIPS_FAME(html);
+        return result;
+    } catch (e) {
+        console.error(e);
+        return [];
+    }
+}
+
+// Conta quantos jogos de Yesterday foram encontrados
+function countYesterdayMatches(html) {
+    try {
+        const result = extractYESTERDAY_ONLY(html);
+        return result.length;
+    } catch (e) {
+        return 0;
+    }
+}
+        
+        
+        
+        
+        function displayResults(matches) {
+            const resultsContainer = document.getElementById('results');
+            const jsonOutput = document.getElementById('jsonOutput');
+            
+            if (matches.length === 0) {
+                resultsContainer.innerHTML = '<p class="no-results">No matches found or parsing error occurred</p>';
+                jsonOutput.textContent = '[]';
+                return;
+            }
+            
+            // Display formatted results
+            resultsContainer.innerHTML = '';
+            matches.forEach(match => {
+                const matchEl = document.createElement('div');
+                matchEl.className = 'match';
+                
+                // Determine status class
+                let statusClass = 'upcoming';
+                if (match.status === 'FINISHED') statusClass = 'finished';
+                if (match.status === 'LIVE') statusClass = 'live';
+                
+                matchEl.innerHTML = `
+                    <div class="match-header">
+                        <span class="league">
+                            ${match.countryFlag ? `<img class="country-flag" src="${match.countryFlag}" alt="Country flag">` : ''}
+                            ${match.league}
+                        </span>
+                        <span class="status ${statusClass}">${match.status}</span>
+                    </div>
+                    <div class="teams">
+                        <div class="team home">
+                            <img class="team-flag" src="${match.team1flag}" alt="${match.team1}" onerror="this.style.display='none'">
+                            <span>${match.team1}</span>
+                        </div>
+                        <div class="score">${match.score1 || '-'} : ${match.score2 || '-'}</div>
+                        <div class="team away">
+                            <img class="team-flag" src="${match.team2flag}" alt="${match.team2}" onerror="this.style.display='none'">
+                            <span>${match.team2}</span>
+                        </div>
+                    </div>
+                    <div class="prediction">
+                        <span class="tip ${match.tipClass || ''}">${match.tip || ''}</span>
+                        <span class="odds">Odds: ${match.odd || '-'}</span>
+                    </div>
+                `;
+                
+                resultsContainer.appendChild(matchEl);
+            });
+            
+            // Display JSON output
+            jsonOutput.textContent = JSON.stringify(matches, null, 2);
+        }
+        
+
+    </script>
+</body>
+</html>
